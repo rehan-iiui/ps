@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#a8c0ff"/>
+<title>PixelShare</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg-gradient: linear-gradient(135deg, #a8c0ff 0%, #d4b3ff 50%, #ffc3a0 100%);
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.6);
+    --text: #1d1d1f;
+    --text-muted: #6e6e73;
+    --accent: #007aff;
+    --accent-hover: #0056b3;
+    --danger: #ff3b30;
+    --shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    --radius: 12px;
+  }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    background: var(--bg-gradient);
+    background-attachment: fixed;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,0.4), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(255,180,200,0.3), transparent 40%);
+    pointer-events: none;
+  }
+  input, textarea { user-select: text; -webkit-user-select: text; }
+  img, video { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+  .clickable { pointer-events: auto; }
+
+  /* ---------- SIGN-IN ---------- */
+  .signin-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+    padding: 16px;
+  }
+  .signin-screen.hidden { opacity: 0; visibility: hidden; }
+  .signin-card {
+    width: 100%; max-width: 320px;
+    background: var(--glass-strong);
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    padding: 28px 22px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .signin-card .logo {
+    width: 56px; height: 56px;
+    margin: 0 auto 12px;
+    background: linear-gradient(135deg, #007aff, #af52de);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 6px 16px rgba(0,122,255,0.4);
+  }
+  .signin-card h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; letter-spacing: -0.3px; }
+  .signin-card p.sub { color: var(--text-muted); font-size: 12px; margin-bottom: 18px; }
+  .signin-card input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.8);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .signin-card input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,122,255,0.2);
+  }
+  .btn-primary {
+    width: 100%;
+    padding: 10px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:active { transform: scale(0.98); }
+  .divider {
+    display: flex; align-items: center; gap: 8px;
+    margin: 14px 0; color: var(--text-muted); font-size: 11px;
+  }
+  .divider::before, .divider::after {
+    content: ""; flex: 1; height: 1px; background: rgba(0,0,0,0.1);
+  }
+  .btn-google {
+    width: 100%;
+    padding: 9px;
+    background: white;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-google:hover { background: #f5f5f7; }
+  .signin-footer { margin-top: 14px; font-size: 11px; color: var(--text-muted); }
+  .signin-footer a { color: var(--accent); cursor: pointer; }
+
+  /* ---------- APP WINDOW ---------- */
+  .app-window {
+    position: fixed;
+    inset: 16px;
+    background: var(--glass);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+  .app-window.visible { opacity: 1; visibility: visible; }
+
+  /* Title bar */
+  .titlebar {
+    height: 38px;
+    background: rgba(255,255,255,0.35);
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+    display: flex; align-items: center;
+    padding: 0 12px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .traffic-lights { display: flex; gap: 6px; }
+  .light {
+    width: 11px; height: 11px; border-radius: 50%;
+    cursor: pointer;
+    transition: filter 0.2s;
+  }
+  .light.red { background: #ff5f57; }
+  .light.yellow { background: #febc2e; }
+  .light.green { background: #28c840; }
+  .light:hover { filter: brightness(0.85); }
+  .titlebar-title {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 12px; font-weight: 600; color: var(--text);
+  }
+  .titlebar-right {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--text-muted);
+  }
+  .avatar {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #007aff, #af52de);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Layout */
+  .app-body { flex: 1; display: flex; overflow: hidden; }
+
+  /* Sidebar (desktop) */
+  .sidebar {
+    width: 180px;
+    background: rgba(255,255,255,0.25);
+    border-right: 1px solid rgba(0,0,0,0.06);
+    padding: 12px 8px;
+    display: flex; flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sidebar h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 6px 10px 4px;
+    font-weight: 600;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text);
+    transition: background 0.15s;
+    margin-bottom: 1px;
+  }
+  .nav-item:hover { background: rgba(0,0,0,0.05); }
+  .nav-item.active {
+    background: var(--accent);
+    color: white;
+  }
+  .nav-item .icon { font-size: 14px; width: 18px; text-align: center; }
+
+  /* Content */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.15);
+    border-radius: 3px;
+  }
+
+  .page-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .page-header h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  .page-header .count { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed rgba(0,122,255,0.4);
+    border-radius: var(--radius);
+    padding: 28px 16px;
+    text-align: center;
+    background: rgba(255,255,255,0.4);
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 16px;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    background: rgba(0,122,255,0.08);
+    border-color: var(--accent);
+  }
+  .upload-zone .icon-big { font-size: 32px; margin-bottom: 6px; }
+  .upload-zone h3 { font-size: 14px; margin-bottom: 4px; }
+  .upload-zone p { color: var(--text-muted); font-size: 11px; }
+
+  /* Gallery */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .media-card {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.5);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .media-card:active { transform: scale(0.97); }
+  .media-card img, .media-card video {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .media-card .overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.7), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.2s;
+    display: flex; align-items: flex-end;
+    padding: 8px;
+    color: white;
+  }
+  .media-card:hover .overlay { opacity: 1; }
+  .overlay-info { flex: 1; min-width: 0; }
+  .overlay-info .name { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .overlay-info .meta { font-size: 9px; opacity: 0.8; }
+  .overlay-actions { display: flex; gap: 4px; }
+  .icon-btn {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    backdrop-filter: blur(10px);
+    border: none;
+    color: white;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+  .icon-btn.liked { background: #ff3b30; }
+  .video-badge {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    backdrop-filter: blur(10px);
+  }
+
+  /* Empty */
+  .empty {
+    text-align: center;
+    padding: 40px 16px;
+    color: var(--text-muted);
+  }
+  .empty .icon-big { font-size: 48px; margin-bottom: 8px; opacity: 0.5; }
+  .empty h3 { font-size: 15px; color: var(--text); margin-bottom: 4px; }
+  .empty p { font-size: 12px; }
+
+  /* Profile */
+  .profile-card {
+    background: rgba(255,255,255,0.5);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 12px;
+  }
+  .profile-avatar {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #007aff, #af52de);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .profile-info h3 { font-size: 16px; margin-bottom: 2px; }
+  .profile-info p { color: var(--text-muted); font-size: 11px; }
+  .stats { display: flex; gap: 18px; margin-top: 8px; }
+  .stat { font-size: 11px; color: var(--text-muted); }
+  .stat strong { display: block; font-size: 16px; color: var(--text); }
+
+  /* Modal */
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(20px);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transition: all 0.25s;
+    padding: 16px;
+  }
+  .modal.visible { opacity: 1; visibility: visible; }
+  .modal-card {
+    background: var(--glass-strong);
+    backdrop-filter: blur(40px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%; max-width: 320px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .modal-card h3 { font-size: 16px; margin-bottom: 4px; }
+  .modal-card p { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+  .modal-card input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.8);
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .modal-card input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; }
+  .modal-actions button {
+    flex: 1;
+    padding: 9px;
+    border-radius: 8px;
+    border: none;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .btn-cancel { background: rgba(0,0,0,0.08); color: var(--text); }
+  .btn-send { background: var(--accent); color: white; }
+  .btn-send:active { background: var(--accent-hover); }
+
+  /* Full-screen viewer */
+  .viewer {
+    position: fixed; inset: 0;
+    background: #000;
+    z-index: 300;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transition: all 0.3s;
+  }
+  .viewer.visible { opacity: 1; visibility: visible; }
+  .viewer img, .viewer video {
+    max-width: 100%; max-height: 100%;
+    object-fit: contain;
+    pointer-events: auto;
+  }
+  .viewer-close {
+    position: absolute; top: max(16px, env(safe-area-inset-top));
+    right: 16px;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    color: white; border: none;
+    cursor: pointer; font-size: 18px;
+    backdrop-filter: blur(10px);
+    z-index: 10;
+  }
+  .viewer-actions {
+    position: absolute; bottom: max(20px, env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(20px);
+    padding: 8px 12px;
+    border-radius: 24px;
+  }
+  .viewer-actions .icon-btn {
+    width: 36px; height: 36px;
+    background: transparent;
+    font-size: 16px;
+  }
+  .viewer-actions .icon-btn:hover { background: rgba(255,255,255,0.2); }
+
+  /* Bottom nav (mobile) */
+  .bottom-nav {
+    display: none;
+    height: 56px;
+    background: rgba(255,255,255,0.5);
+    backdrop-filter: blur(30px);
+    border-top: 1px solid rgba(0,0,0,0.08);
+    padding: 0 8px;
+    padding-bottom: env(safe-area-inset-bottom);
+    flex-shrink: 0;
+  }
+  .bottom-nav-inner {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: space-around;
+  }
+  .bottom-nav .nav-item {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 10px;
+    font-size: 10px;
+    margin: 0;
+  }
+  .bottom-nav .nav-item .icon { font-size: 18px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: max(30px, calc(env(safe-area-inset-bottom) + 20px));
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: rgba(30,30,30,0.9);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 12px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: transform 0.3s ease;
+    z-index: 400;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ---------- MOBILE RESPONSIVE ---------- */
+  @media (max-width: 700px) {
+    .app-window {
+      inset: 0;
+      border-radius: 0;
+      border: none;
+    }
+    .sidebar { display: none; }
+    .bottom-nav { display: block; }
+    .titlebar { height: 44px; padding-top: env(safe-area-inset-top); }
+    .gallery {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .content { padding: 12px; padding-bottom: 20px; }
+    .page-header h2 { font-size: 18px; }
+    .profile-card { flex-direction: column; text-align: center; }
+  }
+  @media (max-width: 380px) {
+    .gallery { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Desktop hover effects */
+  @media (hover: hover) {
+    .media-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .media-card { animation: fadeInUp 0.3s ease backwards; }
+</style>
+</head>
+<body oncontextmenu="return false">
+
+<!-- ============ SIGN IN ============ -->
+<div class="signin-screen" id="signinScreen">
+  <div class="signin-card">
+    <div class="logo">📷</div>
+    <h1>PixelShare</h1>
+    <p class="sub">Share moments, beautifully.</p>
+    <form id="signinForm">
+      <input type="email" id="emailInput" placeholder="Email" required autocomplete="email"/>
+      <input type="password" id="passwordInput" placeholder="Password" required autocomplete="current-password"/>
+      <button type="submit" class="btn-primary">Sign In</button>
+    </form>
+    <div class="divider">OR</div>
+    <button class="btn-google" onclick="googleSignIn()">
+      <span style="font-size:14px;">🔵</span> Continue with Google
+    </button>
+    <div class="signin-footer">
+      New? <a onclick="googleSignIn()">Create account</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP WINDOW ============ -->
+<div class="app-window" id="appWindow">
+  <div class="titlebar">
+    <div class="traffic-lights">
+      <div class="light red" onclick="logout()" title="Sign out"></div>
+      <div class="light yellow" title="Minimize"></div>
+      <div class="light green" title="Fullscreen"></div>
+    </div>
+    <div class="titlebar-title">PixelShare</div>
+    <div class="titlebar-right">
+      <span id="userLabel"></span>
+      <div class="avatar" id="userAvatar"></div>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <aside class="sidebar">
+      <h3>Library</h3>
+      <div class="nav-item active" data-page="all"><span class="icon">🖼️</span><span>All</span></div>
+      <div class="nav-item" data-page="photos"><span class="icon">📷</span><span>Photos</span></div>
+      <div class="nav-item" data-page="videos"><span class="icon">🎬</span><span>Videos</span></div>
+      <div class="nav-item" data-page="favorites"><span class="icon">❤️</span><span>Favorites</span></div>
+      <h3 style="margin-top:12px;">Account</h3>
+      <div class="nav-item" data-page="upload"><span class="icon">⬆️</span><span>Upload</span></div>
+      <div class="nav-item" data-page="profile"><span class="icon">👤</span><span>Profile</span></div>
+    </aside>
+
+    <main class="content" id="content"></main>
+  </div>
+
+  <!-- Mobile bottom nav -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <div class="nav-item active" data-page="all"><span class="icon">🖼️</span><span>All</span></div>
+      <div class="nav-item" data-page="upload"><span class="icon">⬆️</span><span>Upload</span></div>
+      <div class="nav-item" data-page="favorites"><span class="icon">❤️</span><span>Liked</span></div>
+      <div class="nav-item" data-page="profile"><span class="icon">👤</span><span>Me</span></div>
+    </div>
+  </nav>
+</div>
+
+<!-- Share modal -->
+<div class="modal" id="shareModal">
+  <div class="modal-card">
+    <h3>Share with someone</h3>
+    <p>Enter their email to send this media.</p>
+    <input type="email" id="shareEmail" placeholder="friend@example.com" autocomplete="off"/>
+    <input type="text" id="shareMessage" placeholder="Add a message (optional)" autocomplete="off"/>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeShareModal()">Cancel</button>
+      <button class="btn-send" onclick="sendShare()">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- Full-screen viewer -->
+<div class="viewer" id="viewer">
+  <button class="viewer-close" onclick="closeViewer()">✕</button>
+  <div id="viewerContent"></div>
+  <div class="viewer-actions">
+    <button class="icon-btn" id="viewerLike" onclick="toggleViewerLike()">🤍</button>
+    <button class="icon-btn" onclick="shareFromViewer()">🔗</button>
+    <button class="icon-btn" onclick="downloadViewer()">⬇️</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ DISABLE INSPECTOR / DEV TOOLS ============ */
+document.addEventListener('keydown', e => {
+  // Block F12
+  if (e.key === 'F12') { e.preventDefault(); return false; }
+  // Block Ctrl+Shift+I / J / C (dev tools)
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && ['I','J','C'].includes(e.key.toUpperCase())) {
+    e.preventDefault(); return false;
+  }
+  // Block Ctrl+U (view source)
+  if ((e.ctrlKey || e.metaKey) && e.key.toUpperCase() === 'U') {
+    e.preventDefault(); return false;
+  }
+  // Block Ctrl+S (save)
+  if ((e.ctrlKey || e.metaKey) && e.key.toUpperCase() === 'S') {
+    e.preventDefault(); return false;
+  }
+});
+// Block drag of images
+document.addEventListener('dragstart', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
+
+/* ============ STATE ============ */
+let currentUser = JSON.parse(localStorage.getItem('px_user') || 'null');
+let media = []; // NO demo data
+let currentPage = 'all';
+let currentShareIdx = null;
+let currentViewerIdx = null;
+
+/* ============ INIT ============ */
+window.addEventListener('DOMContentLoaded', () => {
+  if (currentUser) showApp();
+  setupNav();
+});
+
+/* ============ AUTH ============ */
+document.getElementById('signinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const email = document.getElementById('emailInput').value.trim();
+  const name = email.split('@')[0].replace(/[^a-zA-Z]/g,' ') || 'User';
+  currentUser = {
+    email,
+    name: name.split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join(' '),
+    joined: new Date().toISOString()
+  };
+  localStorage.setItem('px_user', JSON.stringify(currentUser));
+  showApp();
+});
+
+function googleSignIn() {
+  currentUser = {
+    email: 'you@gmail.com',
+    name: 'You',
+    joined: new Date().toISOString()
+  };
+  localStorage.setItem('px_user', JSON.stringify(currentUser));
+  showApp();
+}
+
+function logout() {
+  if (!confirm('Sign out?')) return;
+  localStorage.removeItem('px_user');
+  currentUser = null;
+  document.getElementById('signinScreen').classList.remove('hidden');
+  document.getElementById('appWindow').classList.remove('visible');
+}
+
+function showApp() {
+  document.getElementById('signinScreen').classList.add('hidden');
+  document.getElementById('appWindow').classList.add('visible');
+  document.getElementById('userLabel').textContent = currentUser.name;
+  document.getElementById('userAvatar').textContent = currentUser.name[0].toUpperCase();
+  renderPage();
+}
+
+/* ============ NAV ============ */
+function setupNav() {
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const page = item.dataset.page;
+      // Sync active state across sidebar + bottom nav
+      document.querySelectorAll(`.nav-item[data-page="${page}"]`).forEach(i => i.classList.add('active'));
+      document.querySelectorAll('.nav-item').forEach(i => {
+        if (i.dataset.page !== page) i.classList.remove('active');
+      });
+      currentPage = page;
+      renderPage();
+    });
+  });
+}
+
+/* ============ RENDER ============ */
+function renderPage() {
+  const content = document.getElementById('content');
+  let filtered = media;
+  let title = 'All Media';
+
+  if (currentPage === 'photos') {
+    filtered = media.filter(m => m.type.startsWith('image'));
+    title = 'Photos';
+  } else if (currentPage === 'videos') {
+    filtered = media.filter(m => m.type.startsWith('video'));
+    title = 'Videos';
+  } else if (currentPage === 'favorites') {
+    filtered = media.filter(m => m.liked);
+    title = 'Favorites';
+  } else if (currentPage === 'upload') {
+    content.innerHTML = `
+      <div class="page-header">
+        <div><h2>Upload</h2><div class="count">Share photos & videos</div></div>
+      </div>
+      <div class="upload-zone" id="uploadZone">
+        <div class="icon-big">☁️</div>
+        <h3>Drop files here</h3>
+        <p>JPG, PNG, GIF, MP4, MOV</p>
+        <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden/>
+      </div>
+    `;
+    setupUpload();
+    return;
+  } else if (currentPage === 'profile') {
+    content.innerHTML = renderProfilePage();
+    return;
+  }
+
+  content.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h2>${title}</h2>
+        <div class="count">${filtered.length} item${filtered.length !== 1 ? 's' : ''}</div>
+      </div>
+    </div>
+    ${filtered.length === 0 ? `
+      <div class="empty">
+        <div class="icon-big">📭</div>
+        <h3>Nothing here yet</h3>
+        <p>Upload your first media to get started.</p>
+      </div>
+    ` : `
+      <div class="gallery">
+        ${filtered.map((m, i) => renderCard(m, media.indexOf(m), i)).join('')}
+      </div>
+    `}
+  `;
+}
+
+function renderCard(m, idx, animIdx) {
+  const isVideo = m.type.startsWith('video');
+  return `
+    <div class="media-card" data-idx="${idx}" style="animation-delay:${animIdx * 0.03}s">
+      ${isVideo
+        ? `<video src="${m.data}" muted preload="metadata"></video><div class="video-badge">▶</div>`
+        : `<img src="${m.data}" alt="${m.name}" loading="lazy"/>`}
+      <div class="overlay">
+        <div class="overlay-info">
+          <div class="name">${m.name}</div>
+          <div class="meta">${formatSize(m.size)}</div>
+        </div>
+        <div class="overlay-actions">
+          <button class="icon-btn ${m.liked ? 'liked' : ''}" data-action="like" data-idx="${idx}">
+            ${m.liked ? '❤️' : '🤍'}
+          </button>
+          <button class="icon-btn" data-action="share" data-idx="${idx}">🔗</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Delegated click handling
+document.getElementById('content').addEventListener('click', e => {
+  const actionBtn = e.target.closest('[data-action]');
+  if (actionBtn) {
+    e.stopPropagation();
+    const idx = parseInt(actionBtn.dataset.idx);
+    const action = actionBtn.dataset.action;
+    if (action === 'like') toggleLike(idx);
+    else if (action === 'share') openShareModal(idx);
+    return;
+  }
+  const card = e.target.closest('.media-card');
+  if (card) {
+    const idx = parseInt(card.dataset.idx);
+    openViewer(idx);
+  }
+});
+
+/* ============ UPLOAD ============ */
+function setupUpload() {
+  const zone = document.getElementById('uploadZone');
+  const input = document.getElementById('fileInput');
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+  input.addEventListener('change', e => handleFiles(e.target.files));
+}
+
+function handleFiles(files) {
+  [...files].forEach(file => {
+    if (!file.type.startsWith('image') && !file.type.startsWith('video')) {
+      toast('Unsupported file'); return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      media.unshift({
+        id: Date.now() + Math.random(),
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        date: new Date().toISOString(),
+        data: e.target.result,
+        liked: false
+      });
+      saveMedia();
+      toast(`Uploaded ✓`);
+      renderPage();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============ PROFILE ============ */
+function renderProfilePage() {
+  const photos = media.filter(m => m.type.startsWith('image')).length;
+  const videos = media.filter(m => m.type.startsWith('video')).length;
+  const likes = media.filter(m => m.liked).length;
+  return `
+    <div class="page-header"><div><h2>Profile</h2></div></div>
+    <div class="profile-card">
+      <div class="profile-avatar">${currentUser.name[0].toUpperCase()}</div>
+      <div class="profile-info">
+        <h3>${currentUser.name}</h3>
+        <p>${currentUser.email}</p>
+        <div class="stats">
+          <div class="stat"><strong>${photos}</strong>Photos</div>
+          <div class="stat"><strong>${videos}</strong>Videos</div>
+          <div class="stat"><strong>${likes}</strong>Liked</div>
+        </div>
+      </div>
+    </div>
+    <div style="background:rgba(255,255,255,0.5); border-radius:12px; padding:16px;">
+      <h3 style="font-size:14px; margin-bottom:8px;">Account</h3>
+      <p style="font-size:12px; color:var(--text-muted); line-height:1.8;">
+        <strong>Member:</strong> ${new Date(currentUser.joined).toLocaleDateString()}<br>
+        <strong>Plan:</strong> Premium ✨<br>
+        <strong>Storage:</strong> ${formatSize(media.reduce((a,m)=>a+m.size,0))} used
+      </p>
+    </div>
+  `;
+}
+
+/* ============ LIKE ============ */
+function toggleLike(idx) {
+  media[idx].liked = !media[idx].liked;
+  saveMedia();
+  renderPage();
+  toast(media[idx].liked ? 'Added to favorites ❤️' : 'Removed');
+}
+
+/* ============ SHARE (email) ============ */
+function openShareModal(idx) {
+  currentShareIdx = idx;
+  document.getElementById('shareEmail').value = '';
+  document.getElementById('shareMessage').value = '';
+  document.getElementById('shareModal').classList.add('visible');
+  setTimeout(() => document.getElementById('shareEmail').focus(), 100);
+}
+function closeShareModal() {
+  document.getElementById('shareModal').classList.remove('visible');
+  currentShareIdx = null;
+}
+function sendShare() {
+  const email = document.getElementById('shareEmail').value.trim();
+  const msg = document.getElementById('shareMessage').value.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    toast('Please enter a valid email'); return;
+  }
+  // Simulate sending
+  closeShareModal();
+  toast(`Sent to ${email} ✓`);
+  // (In a real app, this would call your backend API)
+}
+
+function shareFromViewer() {
+  if (currentViewerIdx === null) return;
+  openShareModal(currentViewerIdx);
+}
+
+/* ============ FULLSCREEN VIEWER ============ */
+function openViewer(idx) {
+  currentViewerIdx = idx;
+  const item = media[idx];
+  const viewer = document.getElementById('viewer');
+  const content = document.getElementById('viewerContent');
+  const isVideo = item.type.startsWith('video');
+  content.innerHTML = isVideo
+    ? `<video src="${item.data}" controls autoplay playsinline style="max-width:100%; max-height:100%;"></video>`
+    : `<img src="${item.data}" alt="${item.name}"/>`;
+  document.getElementById('viewerLike').textContent = item.liked ? '❤️' : '🤍';
+  viewer.classList.add('visible');
+  // Try native fullscreen on desktop
+  if (window.matchMedia('(min-width: 701px)').matches && viewer.requestFullscreen) {
+    viewer.requestFullscreen().catch(()=>{});
+  }
+}
+function closeViewer() {
+  const viewer = document.getElementById('viewer');
+  viewer.classList.remove('visible');
+  // Stop any playing video
+  const vid = viewer.querySelector('video');
+  if (vid) vid.pause();
+  document.getElementById('viewerContent').innerHTML = '';
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  currentViewerIdx = null;
+}
+function toggleViewerLike() {
+  if (currentViewerIdx === null) return;
+  toggleLike(currentViewerIdx);
+  document.getElementById('viewerLike').textContent = media[currentViewerIdx].liked ? '❤️' : '🤍';
+}
+function downloadViewer() {
+  if (currentViewerIdx === null) return;
+  const item = media[currentViewerIdx];
+  const a = document.createElement('a');
+  a.href = item.data;
+  a.download = item.name;
+  a.click();
+  toast('Downloaded ✓');
+}
+
+// Close viewer with Escape
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('viewer').classList.contains('visible')) closeViewer();
+    else if (document.getElementById('shareModal').classList.contains('visible')) closeShareModal();
+  }
+});
+
+/* ============ UTILS ============ */
+function saveMedia() {
+  try {
+    localStorage.setItem('px_media', JSON.stringify(media));
+  } catch(e) {
+    toast('Storage full — try smaller files');
+  }
+}
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
